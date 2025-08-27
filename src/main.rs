@@ -4,7 +4,7 @@ use bitfield::bitfield;
 use std::net::UdpSocket;
 
 bitfield! {
-    struct DnsHeader([u8]);
+    struct DnsHeader(MSB0 [u8]);
     impl Debug;
     u16;
     packet_identitier,       set_id: 15, 0;         // 16 bits (0-15)
