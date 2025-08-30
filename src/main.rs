@@ -1,7 +1,10 @@
 use bitfield::bitfield;
+use question::Question;
 
 #[allow(unused_imports)]
 use std::net::UdpSocket;
+
+mod question;
 
 bitfield! {
     struct DnsHeader(MSB0 [u8]);
@@ -54,9 +57,17 @@ fn main() {
         match udp_socket.recv_from(&mut buf) {
             Ok((size, source)) => {
                 println!("Received {} bytes from {}", size, source);
-                let response = DnsHeader::default();
+                let header = DnsHeader(&buf[..12]);
+                let qdcount = header.question_count();
+                let question = Question::deserialize(qdcount, &buf[12..]);
+
+                let payload = question.serialize();
+                let mut response = Vec::with_capacity(header.0.len() + payload.len());
+                response.extend(header.0);
+                response.extend(payload);
+
                 udp_socket
-                    .send_to(&response.0, source)
+                    .send_to(&response, source)
                     .expect("Failed to send response");
             }
             Err(e) => {
