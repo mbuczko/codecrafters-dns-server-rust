@@ -61,10 +61,17 @@ fn main() {
                 let qdcount = header.question_count();
                 let question = Question::deserialize(qdcount, &buf[12..]);
 
+                // Create response header by copying and modifying
+                let mut response_header_buf = [0u8; 12];
+                response_header_buf.copy_from_slice(&buf[..12]);
+
+                let mut response_header = DnsHeader(&mut response_header_buf);
+                response_header.set_qr(true);
+
                 let payload = question.serialize();
-                let mut response = Vec::with_capacity(header.0.len() + payload.len());
-                response.extend(header.0);
-                response.extend(payload);
+                let mut response = Vec::with_capacity(12 + payload.len());
+                response.extend(&response_header_buf);
+                response.extend(&payload);
 
                 udp_socket
                     .send_to(&response, source)
