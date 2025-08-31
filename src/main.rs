@@ -44,6 +44,11 @@ fn main() {
                 let mut response_header = DnsHeader(&mut response_header_buf);
                 response_header.set_qr(true);
                 response_header.set_ancount(1);
+                response_header.set_aa(false);
+                response_header.set_tc(false);
+                response_header.set_ra(false);
+                response_header.set_z(0);
+                response_header.set_rcode(if header.operation_code() == 0 { 0 } else { 4 });
 
                 let question_payload: Vec<u8> = question.into();
                 let answer_payload = Vec::<u8>::from(answer);
