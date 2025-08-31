@@ -11,25 +11,46 @@ pub struct Domain {
 }
 
 impl Question {
-    pub fn deserialize(qdcount: u16, slice: &[u8]) -> Self {
+    pub fn from_byte_slice(qdcount: u16, slice: &[u8]) -> Self {
         parse_question(qdcount, slice)
     }
-    pub fn serialize(&self) -> Vec<u8> {
-        let (labels, len) = self.domains.iter().fold((0, 0), |(labels, len), domain| {
-            let dlen: usize = domain.labels.iter().map(|l| l.len()).sum();
-            (labels + domain.labels.len(), len + dlen)
-        });
+}
 
-        let mut result = Vec::with_capacity(len + labels + 1 + 4);
-        for domain in &self.domains {
-            for label in &domain.labels {
-                result.push(label.len() as u8);
-                result.extend(label.as_bytes());
-            }
+impl From<Domain> for Vec<u8> {
+    fn from(domain: Domain) -> Vec<u8> {
+        let size: usize = domain.labels.iter().map(|l| l.len()).sum();
+        let mut result = Vec::with_capacity(size + domain.labels.len());
+
+        for label in &domain.labels {
+            result.push(label.len() as u8);
+            result.extend(label.as_bytes());
         }
-        result.push(0);
-        result.extend_from_slice(&self.qtype.to_be_bytes());
-        result.extend_from_slice(&self.qclass.to_be_bytes());
+        result
+    }
+}
+
+impl From<Question> for Vec<u8> {
+    fn from(question: Question) -> Vec<u8> {
+        let (labels_count, labels_len) =
+            question
+                .domains
+                .iter()
+                .fold((0, 0), |(labels, len), domain| {
+                    let dlen: usize = domain.labels.iter().map(|l| l.len()).sum();
+                    (labels + domain.labels.len(), len + dlen)
+                });
+
+        // total size of all labels + each label size-byte + null byte for each domain + 2 bytes for qclass and qtype
+        let mut result =
+            Vec::<u8>::with_capacity(labels_len + labels_count + question.domains.len() + 4);
+
+        for domain in question.domains {
+            result.extend(Vec::<u8>::from(domain));
+            result.push(0);
+        }
+
+        result.extend_from_slice(&question.qtype.to_be_bytes());
+        result.extend_from_slice(&question.qclass.to_be_bytes());
         result
     }
 }
