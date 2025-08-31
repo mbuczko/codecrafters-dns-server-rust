@@ -1,16 +1,16 @@
 #[derive(Debug)]
-pub struct Question {
-    domains: Vec<Domain>,
-    qclass: u16,
-    qtype: u16,
+pub struct DnsQuestion {
+    pub domains: Vec<Domain>,
+    pub qtype: u16,
+    pub qclass: u16,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub struct Domain {
     labels: Vec<String>,
 }
 
-impl Question {
+impl DnsQuestion {
     pub fn from_byte_slice(qdcount: u16, slice: &[u8]) -> Self {
         parse_question(qdcount, slice)
     }
@@ -29,8 +29,8 @@ impl From<Domain> for Vec<u8> {
     }
 }
 
-impl From<Question> for Vec<u8> {
-    fn from(question: Question) -> Vec<u8> {
+impl From<DnsQuestion> for Vec<u8> {
+    fn from(question: DnsQuestion) -> Vec<u8> {
         let (labels_count, labels_len) =
             question
                 .domains
@@ -55,7 +55,7 @@ impl From<Question> for Vec<u8> {
     }
 }
 
-fn parse_question(qdcount: u16, question: &[u8]) -> Question {
+fn parse_question(qdcount: u16, question: &[u8]) -> DnsQuestion {
     let mut iter = question.iter();
     let mut domains = Vec::with_capacity(2);
 
@@ -68,7 +68,7 @@ fn parse_question(qdcount: u16, question: &[u8]) -> Question {
     let qtype = read_u16_from_iter(&mut iter).unwrap_or(1); // "A" host address
     let qclass = read_u16_from_iter(&mut iter).unwrap_or(1); // "IN" internet
 
-    Question {
+    DnsQuestion {
         domains,
         qtype,
         qclass,

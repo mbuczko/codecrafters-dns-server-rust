@@ -1,9 +1,11 @@
+use answer::AnswerData;
 use header::DnsHeader;
-use question::Question;
+use question::DnsQuestion;
 
 #[allow(unused_imports)]
 use std::net::UdpSocket;
 
+mod answer;
 mod header;
 mod question;
 
@@ -21,9 +23,19 @@ fn main() {
                 println!("Received {} bytes from {}", size, source);
                 let header = DnsHeader(&buf[..12]);
                 let qdcount = header.question_count();
-                let question = Question::from_byte_slice(qdcount, &buf[12..]);
-
-                let payload: Vec<u8> = question.into();
+                let question = DnsQuestion::from_byte_slice(qdcount, &buf[12..]);
+                let answer = answer::DnsAnswer {
+                    atype: question.qtype,
+                    aclass: question.qclass,
+                    name: question
+                        .domains
+                        .first()
+                        .map(|d| d.clone().into())
+                        .unwrap_or_default(),
+                    ttl: 10,
+                    rdlength: 4,
+                    rdata: AnswerData::ARecord(vec![8, 8, 8, 8]),
+                };
 
                 // Create response header by copying and modifying
                 let mut response_header_buf = [0u8; 12];
@@ -31,10 +43,16 @@ fn main() {
 
                 let mut response_header = DnsHeader(&mut response_header_buf);
                 response_header.set_qr(true);
+                response_header.set_ancount(1);
 
-                let mut response = Vec::with_capacity(12 + payload.len());
+                let question_payload: Vec<u8> = question.into();
+                let answer_payload = Vec::<u8>::from(answer);
+
+                // compose final response with header and all required sections
+                let mut response = Vec::with_capacity(12 + question_payload.len());
                 response.extend(&response_header_buf);
-                response.extend(&payload);
+                response.extend(&question_payload);
+                response.extend(&answer_payload);
 
                 udp_socket
                     .send_to(&response, source)
