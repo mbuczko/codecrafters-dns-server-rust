@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
 
+use crate::header::HEADER_SIZE;
+
 #[derive(Debug)]
 pub struct DnsQuestion {
     pub qtype: u16,
@@ -55,7 +57,7 @@ pub fn parse_questions_from_slice(qdcount: u16, slice: &[u8]) -> Vec<DnsQuestion
         while let Some(ltype) = parse_label(&mut iter) {
             let label = match ltype {
                 LabelType::Literal(offset, l) => {
-                    labels_map.insert((offset + 12) as u16, l.clone());
+                    labels_map.insert((offset + HEADER_SIZE) as u16, l.clone());
                     l
                 }
                 LabelType::Pointer(ptr) => labels_map

@@ -1,5 +1,5 @@
 use answer::AnswerData;
-use header::DnsHeader;
+use header::{DnsHeader, HEADER_SIZE};
 
 #[allow(unused_imports)]
 use std::net::UdpSocket;
@@ -20,9 +20,11 @@ fn main() {
         match udp_socket.recv_from(&mut buf) {
             Ok((size, source)) => {
                 println!("Received {} bytes from {}", size, source);
-                let header = DnsHeader(&buf[..12]);
+
+                let header = DnsHeader(&buf[..HEADER_SIZE]);
                 let qdcount = header.question_count();
-                let questions = question::parse_questions_from_slice(qdcount, &buf[12..]);
+
+                let questions = question::parse_questions_from_slice(qdcount, &buf[HEADER_SIZE..]);
                 let answers = questions
                     .iter()
                     .map(|q| answer::DnsAnswer {
@@ -36,8 +38,8 @@ fn main() {
                     .collect::<Vec<_>>();
 
                 // Create response header by copying and modifying
-                let mut response_header_buf = [0u8; 12];
-                response_header_buf.copy_from_slice(&buf[..12]);
+                let mut response_header_buf = [0u8; HEADER_SIZE];
+                response_header_buf.copy_from_slice(&buf[..HEADER_SIZE]);
 
                 let mut response_header = DnsHeader(&mut response_header_buf);
                 response_header.set_qr(true);
@@ -58,8 +60,9 @@ fn main() {
                     .collect::<Vec<_>>();
 
                 // compose final response with header and all required sections
-                let mut response =
-                    Vec::with_capacity(12 + questions_payload.len() + answers_payload.len());
+                let mut response = Vec::with_capacity(
+                    HEADER_SIZE + questions_payload.len() + answers_payload.len(),
+                );
 
                 response.extend(&response_header_buf);
                 response.extend(&questions_payload);

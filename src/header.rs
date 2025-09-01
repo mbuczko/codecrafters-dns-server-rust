@@ -1,4 +1,8 @@
+use std::mem;
+
 use bitfield::bitfield;
+
+pub const HEADER_SIZE: usize = mem::size_of::<DnsHeader<[u8; 12]>>();
 
 bitfield! {
     pub struct DnsHeader(MSB0 [u8]);
