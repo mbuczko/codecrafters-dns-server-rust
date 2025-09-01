@@ -41,27 +41,29 @@ fn main() {
 
                 let mut response_header = DnsHeader(&mut response_header_buf);
                 response_header.set_qr(true);
-                response_header.set_ancount(1);
+                response_header.set_ancount(qdcount);
                 response_header.set_aa(false);
                 response_header.set_tc(false);
                 response_header.set_ra(false);
                 response_header.set_z(0);
                 response_header.set_rcode(if header.operation_code() == 0 { 0 } else { 4 });
 
-                let question_payload: Vec<u8> = questions
+                let questions_payload: Vec<u8> = questions
                     .into_iter()
                     .flat_map(Vec::<u8>::from)
                     .collect::<Vec<_>>();
-                let answer_payload = answers
+                let answers_payload = answers
                     .into_iter()
                     .flat_map(Vec::<u8>::from)
                     .collect::<Vec<_>>();
 
                 // compose final response with header and all required sections
-                let mut response = Vec::with_capacity(12 + question_payload.len());
+                let mut response =
+                    Vec::with_capacity(12 + questions_payload.len() + answers_payload.len());
+
                 response.extend(&response_header_buf);
-                response.extend(&question_payload);
-                response.extend(&answer_payload);
+                response.extend(&questions_payload);
+                response.extend(&answers_payload);
 
                 udp_socket
                     .send_to(&response, source)

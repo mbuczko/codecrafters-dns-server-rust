@@ -55,7 +55,7 @@ pub fn parse_questions_from_slice(qdcount: u16, slice: &[u8]) -> Vec<DnsQuestion
         while let Some(ltype) = parse_label(&mut iter) {
             let label = match ltype {
                 LabelType::Literal(offset, l) => {
-                    labels_map.insert(offset as u16, l.clone());
+                    labels_map.insert((offset + 12) as u16, l.clone());
                     l
                 }
                 LabelType::Pointer(ptr) => labels_map
@@ -81,11 +81,13 @@ pub fn parse_questions_from_slice(qdcount: u16, slice: &[u8]) -> Vec<DnsQuestion
 fn parse_label<'a, I: Iterator<Item = (usize, &'a u8)>>(iter: &mut I) -> Option<LabelType> {
     if let Some((offset, &byte_1)) = iter.next() {
         // compressed label, bytes_1 and byte_2 are the pointer
-        if byte_1 & 192 == 192 {
-            let (_, byte_2) = iter
+        if byte_1 & 0xC0 == 0xC0 {
+            let (_, &byte_2) = iter
                 .next()
                 .expect("Malformed packet. Cannot decompress a label.");
-            return Some(LabelType::Pointer(u16::from_be_bytes([byte_1, *byte_2])));
+            return Some(LabelType::Pointer(
+                u16::from_be_bytes([byte_1, byte_2]) & 0x3FFF,
+            ));
         } else
         // uncompressed label, byte_1 = length of label
         if byte_1 > 0 {
