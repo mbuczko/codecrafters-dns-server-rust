@@ -19,7 +19,6 @@ impl From<DnsAnswer> for Vec<u8> {
 
         // Add name (domain)
         result.extend(answer.name);
-        result.push(0); // null terminator for domain
 
         // Add type, class, ttl, rdlength
         result.extend(answer.atype.to_be_bytes());

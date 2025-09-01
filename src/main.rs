@@ -1,6 +1,5 @@
 use answer::AnswerData;
 use header::DnsHeader;
-use question::DnsQuestion;
 
 #[allow(unused_imports)]
 use std::net::UdpSocket;
@@ -23,19 +22,18 @@ fn main() {
                 println!("Received {} bytes from {}", size, source);
                 let header = DnsHeader(&buf[..12]);
                 let qdcount = header.question_count();
-                let question = DnsQuestion::from_byte_slice(qdcount, &buf[12..]);
-                let answer = answer::DnsAnswer {
-                    atype: question.qtype,
-                    aclass: question.qclass,
-                    name: question
-                        .domains
-                        .first()
-                        .map(|d| d.clone().into())
-                        .unwrap_or_default(),
-                    ttl: 10,
-                    rdlength: 4,
-                    rdata: AnswerData::ARecord(vec![8, 8, 8, 8]),
-                };
+                let questions = question::parse_questions_from_slice(qdcount, &buf[12..]);
+                let answers = questions
+                    .iter()
+                    .map(|q| answer::DnsAnswer {
+                        atype: q.qtype,
+                        aclass: q.qclass,
+                        name: (&q.domain).into(),
+                        ttl: 10,
+                        rdlength: 4,
+                        rdata: AnswerData::ARecord(vec![8, 8, 8, 8]),
+                    })
+                    .collect::<Vec<_>>();
 
                 // Create response header by copying and modifying
                 let mut response_header_buf = [0u8; 12];
@@ -50,8 +48,14 @@ fn main() {
                 response_header.set_z(0);
                 response_header.set_rcode(if header.operation_code() == 0 { 0 } else { 4 });
 
-                let question_payload: Vec<u8> = question.into();
-                let answer_payload = Vec::<u8>::from(answer);
+                let question_payload: Vec<u8> = questions
+                    .into_iter()
+                    .flat_map(Vec::<u8>::from)
+                    .collect::<Vec<_>>();
+                let answer_payload = answers
+                    .into_iter()
+                    .flat_map(Vec::<u8>::from)
+                    .collect::<Vec<_>>();
 
                 // compose final response with header and all required sections
                 let mut response = Vec::with_capacity(12 + question_payload.len());
