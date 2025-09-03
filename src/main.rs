@@ -3,7 +3,6 @@ use header::{DnsHeader, HEADER_SIZE};
 use message::DnsMessage;
 
 use std::env;
-#[allow(unused_imports)]
 use std::net::UdpSocket;
 
 mod answer;
@@ -30,7 +29,8 @@ fn main() -> anyhow::Result<()> {
     loop {
         match udp_socket.recv_from(&mut buf) {
             Ok((size, source)) => {
-                println!("Received {} bytes from {}", size, source);
+                println!("Received {} bytes from {}. Parsing a message...", size, source);
+
                 let packet = DnsMessage::build(&buf)?;
                 let answers = packet
                     .questions
