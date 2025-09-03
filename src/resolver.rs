@@ -8,7 +8,10 @@ use crate::{
     packet::DnsPacket,
 };
 
-pub fn forward_question(resolver: &String, packet: &DnsPacket) -> anyhow::Result<DnsAnswer> {
+pub fn forward_question(
+    resolver: &String,
+    packet: &DnsPacket,
+) -> anyhow::Result<Option<DnsAnswer>> {
     println!("Forwarding to {}", resolver);
 
     // forward a single query only
@@ -34,8 +37,9 @@ pub fn forward_question(resolver: &String, packet: &DnsPacket) -> anyhow::Result
             let mut packet = DnsPacket::build(&buf)?;
 
             if !packet.answers.is_empty() {
-                return Ok(packet.answers.remove(0));
+                return Ok(Some(packet.answers.remove(0)));
             }
+            return Ok(None);
         }
         Err(e) => println!("No response received: {}", e),
     }

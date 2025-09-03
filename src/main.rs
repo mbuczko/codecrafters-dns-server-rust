@@ -34,16 +34,16 @@ fn main() -> anyhow::Result<()> {
                 let answers = packet
                     .questions
                     .iter()
-                    .map(|q| match &resolver {
+                    .filter_map(|q| match &resolver {
                         Some(addr) => resolver::forward_question(addr, &packet).unwrap(),
-                        _ => answer::DnsAnswer {
+                        _ => Some(answer::DnsAnswer {
                             atype: q.qtype,
                             aclass: q.qclass,
                             name: q.name.clone(),
                             ttl: 10,
                             rdlength: 4,
                             rdata: AnswerData::ARecord(vec![8, 8, 8, 8]),
-                        },
+                        }),
                     })
                     .collect::<Vec<_>>();
 
