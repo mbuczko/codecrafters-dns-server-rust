@@ -23,22 +23,11 @@ bitfield! {
     pub additional_record_count, set_arcount: 95, 80;   // 16 bits (bit 95-80)
 }
 
-impl Default for DnsHeader<[u8; 12]> {
-    fn default() -> Self {
-        let mut h = DnsHeader([0u8; 12]);
-        h.set_id(1234);
-        h.set_qr(true);
-        h.set_opcode(0);
-        h.set_aa(false);
-        h.set_tc(false);
-        h.set_rd(false);
-        h.set_ra(false);
-        h.set_z(0);
-        h.set_rcode(0);
-        h.set_qdcount(0);
-        h.set_ancount(0);
-        h.set_nscount(0);
-        h.set_arcount(0);
-        h
+impl From<&[u8]> for DnsHeader<[u8; HEADER_SIZE]> {
+    fn from(buf: &[u8]) -> Self {
+        let mut response_header_buf = [0u8; HEADER_SIZE];
+        response_header_buf.copy_from_slice(&buf[..HEADER_SIZE]);
+
+        DnsHeader(response_header_buf)
     }
 }

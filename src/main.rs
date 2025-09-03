@@ -1,18 +1,28 @@
 use answer::AnswerData;
 use header::{DnsHeader, HEADER_SIZE};
 
+use std::env;
 #[allow(unused_imports)]
 use std::net::UdpSocket;
 
 mod answer;
 mod header;
+mod packet;
 mod question;
+mod resolver;
 
-fn main() {
-    // You can use print statements as follows for debugging, they'll be visible when running tests.
-    println!("Logs from your program will appear here!");
+fn main() -> anyhow::Result<()> {
+    let args: Vec<String> = env::args().collect();
+    let mut resolver = None;
 
-    // Uncomment this block to pass the first stage
+    // look for `--resolver` command line argument. easiest way.
+    for (i, arg) in args.iter().enumerate() {
+        if arg == "--resolver" && i + 1 < args.len() {
+            resolver = Some(args[i + 1].clone());
+            break;
+        }
+    }
+
     let udp_socket = UdpSocket::bind("127.0.0.1:2053").expect("Failed to bind to address");
     let mut buf = [0; 512];
 
@@ -20,37 +30,37 @@ fn main() {
         match udp_socket.recv_from(&mut buf) {
             Ok((size, source)) => {
                 println!("Received {} bytes from {}", size, source);
-
-                let header = DnsHeader(&buf[..HEADER_SIZE]);
-                let qdcount = header.question_count();
-
-                let questions = question::parse_questions_from_slice(qdcount, &buf[HEADER_SIZE..]);
-                let answers = questions
+                let packet = packet::DnsPacket::build(&buf)?;
+                let answers = packet
+                    .questions
                     .iter()
-                    .map(|q| answer::DnsAnswer {
-                        atype: q.qtype,
-                        aclass: q.qclass,
-                        name: (&q.domain).into(),
-                        ttl: 10,
-                        rdlength: 4,
-                        rdata: AnswerData::ARecord(vec![8, 8, 8, 8]),
+                    .map(|q| match &resolver {
+                        Some(addr) => resolver::forward_question(addr, &packet).unwrap(),
+                        _ => answer::DnsAnswer {
+                            atype: q.qtype,
+                            aclass: q.qclass,
+                            name: q.name.clone(),
+                            ttl: 10,
+                            rdlength: 4,
+                            rdata: AnswerData::ARecord(vec![8, 8, 8, 8]),
+                        },
                     })
                     .collect::<Vec<_>>();
 
-                // Create response header by copying and modifying
-                let mut response_header_buf = [0u8; HEADER_SIZE];
-                response_header_buf.copy_from_slice(&buf[..HEADER_SIZE]);
+                // Create response header by copying and modifying request header
+                let header = packet.header;
+                let mut response_header = DnsHeader::from(header.0);
 
-                let mut response_header = DnsHeader(&mut response_header_buf);
                 response_header.set_qr(true);
-                response_header.set_ancount(qdcount);
+                response_header.set_ancount(answers.len() as u16);
                 response_header.set_aa(false);
                 response_header.set_tc(false);
                 response_header.set_ra(false);
                 response_header.set_z(0);
                 response_header.set_rcode(if header.operation_code() == 0 { 0 } else { 4 });
 
-                let questions_payload: Vec<u8> = questions
+                let questions_payload: Vec<u8> = packet
+                    .questions
                     .into_iter()
                     .flat_map(Vec::<u8>::from)
                     .collect::<Vec<_>>();
@@ -64,7 +74,7 @@ fn main() {
                     HEADER_SIZE + questions_payload.len() + answers_payload.len(),
                 );
 
-                response.extend(&response_header_buf);
+                response.extend(response_header.0);
                 response.extend(&questions_payload);
                 response.extend(&answers_payload);
 
@@ -78,4 +88,5 @@ fn main() {
             }
         }
     }
+    Ok(())
 }

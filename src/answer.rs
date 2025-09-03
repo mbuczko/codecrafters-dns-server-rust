@@ -1,11 +1,6 @@
 #[derive(Debug)]
-pub enum AnswerData {
-    ARecord(Vec<u8>),
-}
-
-#[derive(Debug)]
 pub struct DnsAnswer {
-    pub name: Vec<u8>,
+    pub name: Vec<String>,
     pub atype: u16,
     pub aclass: u16,
     pub ttl: u32,
@@ -13,12 +8,21 @@ pub struct DnsAnswer {
     pub rdata: AnswerData,
 }
 
+#[derive(Debug)]
+pub enum AnswerData {
+    ARecord(Vec<u8>),
+}
+
 impl From<DnsAnswer> for Vec<u8> {
     fn from(answer: DnsAnswer) -> Vec<u8> {
         let mut result = Vec::new();
 
         // Add name (domain)
-        result.extend(answer.name);
+        for label in answer.name {
+            result.push(label.len() as u8);
+            result.extend(label.as_bytes());
+        }
+        result.push(0);
 
         // Add type, class, ttl, rdlength
         result.extend(answer.atype.to_be_bytes());
