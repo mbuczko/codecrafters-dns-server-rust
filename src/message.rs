@@ -8,7 +8,7 @@ use crate::{
     question::DnsQuestion,
 };
 
-pub struct DnsPacket<'a> {
+pub struct DnsMessage<'a> {
     pub header: DnsHeader<&'a [u8]>,
     pub questions: Vec<DnsQuestion>,
     pub answers: Vec<DnsAnswer>,
@@ -19,7 +19,7 @@ enum LabelType {
     Pointer(u16),
 }
 
-impl<'a> DnsPacket<'a> {
+impl<'a> DnsMessage<'a> {
     pub fn build(slice: &'a [u8]) -> anyhow::Result<Self> {
         let header = DnsHeader(slice);
         let qdcount = header.question_count();
@@ -59,7 +59,7 @@ impl<'a> DnsPacket<'a> {
                 rdata: crate::answer::AnswerData::ARecord(rdata),
             });
         }
-        Ok(DnsPacket {
+        Ok(DnsMessage {
             header,
             questions,
             answers,

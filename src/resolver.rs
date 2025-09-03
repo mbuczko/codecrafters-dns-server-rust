@@ -5,12 +5,12 @@ use anyhow::bail;
 use crate::{
     answer::DnsAnswer,
     header::{DnsHeader, HEADER_SIZE},
-    packet::DnsPacket,
+    message::DnsMessage,
 };
 
 pub fn forward_question(
     resolver: &String,
-    packet: &DnsPacket,
+    packet: &DnsMessage,
 ) -> anyhow::Result<Option<DnsAnswer>> {
     println!("Forwarding to {}", resolver);
 
@@ -34,7 +34,7 @@ pub fn forward_question(
     let mut buf = [0; 512];
     match outbound_socket.recv_from(&mut buf) {
         Ok(_) => {
-            let mut packet = DnsPacket::build(&buf)?;
+            let mut packet = DnsMessage::build(&buf)?;
 
             if !packet.answers.is_empty() {
                 return Ok(Some(packet.answers.remove(0)));

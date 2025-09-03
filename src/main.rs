@@ -1,5 +1,6 @@
 use answer::AnswerData;
 use header::{DnsHeader, HEADER_SIZE};
+use message::DnsMessage;
 
 use std::env;
 #[allow(unused_imports)]
@@ -7,7 +8,7 @@ use std::net::UdpSocket;
 
 mod answer;
 mod header;
-mod packet;
+mod message;
 mod question;
 mod resolver;
 
@@ -30,7 +31,7 @@ fn main() -> anyhow::Result<()> {
         match udp_socket.recv_from(&mut buf) {
             Ok((size, source)) => {
                 println!("Received {} bytes from {}", size, source);
-                let packet = packet::DnsPacket::build(&buf)?;
+                let packet = DnsMessage::build(&buf)?;
                 let answers = packet
                     .questions
                     .iter()
